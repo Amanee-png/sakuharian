@@ -1,0 +1,8 @@
+{
+  "name": "SakuHarian",
+  "description": "Aplikasi manajemen keuangan pribadi berbahasa Indonesia untuk mengatur anggaran periode, jatah harian dan per kali makan dinamis, grafik pengeluaran, ekspor CSV, serta saran keuangan Gemini AI dengan sinkronisasi cloud.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

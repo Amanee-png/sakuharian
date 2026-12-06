@@ -1,0 +1,170 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPeriod(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.initialBudget is int && data.initialBudget > 0 && data.initialBudget <= 1000000000000 &&
+             data.additionalIncome is int && data.additionalIncome >= 0 && data.additionalIncome <= 1000000000000 &&
+             data.reservePercent is int && data.reservePercent >= 0 && data.reservePercent <= 50 &&
+             data.mealsPerDay is int && data.mealsPerDay >= 1 && data.mealsPerDay <= 6 &&
+             data.startDateEpochDay is int && data.startDateEpochDay >= 0 && data.startDateEpochDay <= 100000 &&
+             data.endDateEpochDay is int && data.endDateEpochDay >= data.startDateEpochDay && data.endDateEpochDay <= 100000 &&
+             data.active is bool;
+    }
+
+    function isValidExpense(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.periodId is string && isValidId(data.periodId) &&
+             data.amount is int && data.amount > 0 && data.amount <= 1000000000000 &&
+             data.note is string && data.note.size() <= 150 &&
+             data.category in ['MAKAN', 'TRANSPORT', 'PULSA_DATA', 'JAJAN', 'LAINNYA'] &&
+             data.dateEpochDay is int && data.dateEpochDay >= 0 && data.dateEpochDay <= 100000;
+    }
+
+    function isValidIncome(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.periodId is string && isValidId(data.periodId) &&
+             data.amount is int && data.amount > 0 && data.amount <= 1000000000000 &&
+             data.note is string && data.note.size() <= 150 &&
+             data.dateEpochDay is int && data.dateEpochDay >= 0 && data.dateEpochDay <= 100000;
+    }
+
+    match /users/{userId}/periods/{periodId} {
+      allow get: if isOwner(userId) && isValidId(periodId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(periodId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'initialBudget', 'additionalIncome',
+                         'reservePercent', 'mealsPerDay', 'startDateEpochDay',
+                         'endDateEpochDay', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'initialBudget', 'additionalIncome',
+                         'reservePercent', 'mealsPerDay', 'startDateEpochDay',
+                         'endDateEpochDay', 'active', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp &&
+                       incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       isValidPeriod(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(periodId) &&
+                       isValidPeriod(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp &&
+                       incoming().updatedAt <= request.time &&
+                       (
+                         // Action: Edit full period settings
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'initialBudget', 'additionalIncome', 'reservePercent',
+                           'mealsPerDay', 'startDateEpochDay', 'endDateEpochDay', 'active', 'updatedAt'
+                         ]) ||
+                         // Action: Top-up additional income mid-period
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly(['additionalIncome', 'updatedAt']) &&
+                           incoming().additionalIncome >= existing().additionalIncome
+                         ) ||
+                         // Action: Toggle active period
+                         incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(periodId);
+
+      match /expenses/{expenseId} {
+        allow get: if isOwner(userId) && isValidId(periodId) && isValidId(expenseId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(periodId) &&
+                         isValidId(expenseId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/periods/$(periodId)) &&
+                         incoming().userId == userId &&
+                         incoming().periodId == periodId &&
+                         incoming().keys().hasAll([
+                           'userId', 'periodId', 'amount', 'note',
+                           'category', 'dateEpochDay', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'periodId', 'amount', 'note',
+                           'category', 'dateEpochDay', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         isValidExpense(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(periodId) &&
+                         isValidId(expenseId) &&
+                         isValidExpense(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().periodId == existing().periodId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp &&
+                         incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'amount', 'note', 'category', 'dateEpochDay', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(periodId) && isValidId(expenseId);
+      }
+
+      match /incomes/{incomeId} {
+        allow get: if isOwner(userId) && isValidId(periodId) && isValidId(incomeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(periodId) &&
+                         isValidId(incomeId) &&
+                         exists(/databases/$(database)/documents/users/$(userId)/periods/$(periodId)) &&
+                         incoming().userId == userId &&
+                         incoming().periodId == periodId &&
+                         incoming().keys().hasAll([
+                           'userId', 'periodId', 'amount', 'note', 'dateEpochDay', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'periodId', 'amount', 'note', 'dateEpochDay', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp &&
+                         incoming().createdAt <= request.time &&
+                         isValidIncome(incoming());
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(periodId) && isValidId(incomeId);
+      }
+    }
+  }
+}

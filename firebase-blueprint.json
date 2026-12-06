@@ -1,0 +1,182 @@
+{
+  "entities": {
+    "BudgetPeriod": {
+      "title": "BudgetPeriod",
+      "description": "Periode anggaran keuangan pribadi dengan uang masuk awal, pemasukan tambahan, persentase dana cadangan, dan frekuensi makan.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik akun Google."
+        },
+        "title": {
+          "type": "string",
+          "description": "Nama periode anggaran, misalnya Anggaran Desember 2026."
+        },
+        "initialBudget": {
+          "type": "integer",
+          "description": "Nominal uang masuk awal dalam Rupiah."
+        },
+        "additionalIncome": {
+          "type": "integer",
+          "description": "Total pemasukan tambahan di tengah periode dalam Rupiah."
+        },
+        "reservePercent": {
+          "type": "integer",
+          "description": "Persentase dana cadangan yang disisihkan (0-50)."
+        },
+        "mealsPerDay": {
+          "type": "integer",
+          "description": "Jumlah frekuensi makan per hari (default 3, rentang 1-6)."
+        },
+        "startDateEpochDay": {
+          "type": "integer",
+          "description": "Tanggal mulai periode dalam satuan epoch day."
+        },
+        "endDateEpochDay": {
+          "type": "integer",
+          "description": "Tanggal akhir periode dalam satuan epoch day."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Menandakan apakah periode ini sedang aktif."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "initialBudget",
+        "additionalIncome",
+        "reservePercent",
+        "mealsPerDay",
+        "startDateEpochDay",
+        "endDateEpochDay",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExpenseEntry": {
+      "title": "ExpenseEntry",
+      "description": "Catatan pengeluaran harian dalam suatu periode anggaran.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik akun Google."
+        },
+        "periodId": {
+          "type": "string",
+          "description": "ID dokumen BudgetPeriod induk."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Nominal pengeluaran dalam Rupiah (> 0)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Catatan singkat pengeluaran."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["MAKAN", "TRANSPORT", "PULSA_DATA", "JAJAN", "LAINNYA"],
+          "description": "Kategori pengeluaran."
+        },
+        "dateEpochDay": {
+          "type": "integer",
+          "description": "Tanggal pengeluaran dalam satuan epoch day."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "periodId",
+        "amount",
+        "note",
+        "category",
+        "dateEpochDay",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IncomeTopUp": {
+      "title": "IncomeTopUp",
+      "description": "Catatan pemasukan tambahan di tengah periode anggaran.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "UID pemilik akun Google."
+        },
+        "periodId": {
+          "type": "string",
+          "description": "ID dokumen BudgetPeriod induk."
+        },
+        "amount": {
+          "type": "integer",
+          "description": "Nominal pemasukan tambahan dalam Rupiah (> 0)."
+        },
+        "note": {
+          "type": "string",
+          "description": "Catatan sumber pemasukan tambahan."
+        },
+        "dateEpochDay": {
+          "type": "integer",
+          "description": "Tanggal pemasukan dalam satuan epoch day."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "periodId",
+        "amount",
+        "note",
+        "dateEpochDay",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/periods/{periodId}": {
+      "schema": {
+        "$ref": "#/entities/BudgetPeriod"
+      },
+      "description": "Daftar periode anggaran milik pengguna."
+    },
+    "/users/{userId}/periods/{periodId}/expenses/{expenseId}": {
+      "schema": {
+        "$ref": "#/entities/ExpenseEntry"
+      },
+      "description": "Daftar catatan pengeluaran di dalam periode anggaran."
+    },
+    "/users/{userId}/periods/{periodId}/incomes/{incomeId}": {
+      "schema": {
+        "$ref": "#/entities/IncomeTopUp"
+      },
+      "description": "Riwayat pemasukan tambahan di dalam periode anggaran."
+    }
+  }
+}
